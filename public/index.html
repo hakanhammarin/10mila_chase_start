@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="sv">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Chase Start</title>
+    <link rel="manifest" href="/manifest.json" />
+    <meta name="theme-color" content="#0b0b0d" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Share+Tech+Mono&display=swap"
+    />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="clock" id="clock">
+        <span id="clock-hh">00</span><span class="clock-sep">:</span><span id="clock-mm">00</span><span class="clock-sep">:</span><span id="clock-ss">00</span>
+      </div>
+      <div class="class-picker">
+        <button id="class-btn" class="class-btn" type="button" aria-haspopup="listbox" aria-expanded="false">
+          <span id="class-btn-label">Välj klass</span>
+          <span class="caret">▾</span>
+        </button>
+        <ul id="class-list" class="class-list" role="listbox" hidden></ul>
+      </div>
+      <button id="test-sound-btn" class="topbar-icon-btn" type="button" title="Testa ljud" aria-label="Testa ljud">🔊</button>
+      <button id="refresh-btn" class="topbar-icon-btn" type="button" title="Uppdatera nu" aria-label="Uppdatera nu">⟳</button>
+      <div id="audio-locked" class="audio-locked" hidden>ljud låst – klicka för att aktivera</div>
+    </header>
+
+    <div id="banner-secondary" class="banner banner-secondary" hidden>📡 sekundär databas</div>
+    <div id="banner-cache" class="banner banner-cache" hidden>💾 endast cache</div>
+
+    <main class="main" id="main">
+      <div class="now-bar" id="now-bar"><span class="now-bar-label">NU</span></div>
+      <div class="rows-viewport" id="rows-viewport">
+        <div class="rows-world" id="rows-world"></div>
+      </div>
+      <div id="empty" class="empty">
+        <div class="empty-clock" id="empty-clock">--:--</div>
+        <div class="empty-text" id="empty-text">Välj klass uppe till höger</div>
+      </div>
+      <div id="connection" class="conn" hidden>frånkopplad – återansluter…</div>
+    </main>
+
+    <script src="/app.js" type="module"></script>
+    <script>
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", () => {
+          navigator.serviceWorker.register("/sw.js").catch((e) => {
+            console.warn("SW register failed:", e);
+          });
+        });
+      }
+    </script>
+  </body>
+</html>

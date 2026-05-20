@@ -1,0 +1,391 @@
+:root {
+  --bg: #0b0b0d;
+  --panel: #16161a;
+  --panel-2: #1d1d22;
+  --text: #f5f5f7;
+  --muted: #8a8a92;
+  --border: #25252c;
+  --red: #e74c3c;
+  --yellow: #f1c40f;
+  --green: #2ecc71;
+  --accent: #4aa3ff;
+  /* Row dimensions. Halved so 24+ teams stack visibly on a portrait 1080×1920
+     screen. Fonts inside the row are tuned to fit this height. */
+  --row-h: clamp(40px, 4.5vh, 70px);
+  /* Distance from the top of the rows viewport to the "now" line. Picks
+     where a row crosses 0. Five seconds at pps=30 ≈ 150 px of linger
+     above this point. */
+  --now-y: 260px;
+  /* Height of the topbar — used to size the rows viewport. */
+  --topbar-h: 110px;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  height: 100%;
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Inter", system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  text-transform: uppercase;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+/* -------- topbar -------- */
+
+.topbar {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto auto;
+  align-items: center;
+  gap: 1.5rem;
+  padding: 1rem 1.5rem;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+  position: relative;
+  z-index: 10;
+  height: var(--topbar-h);
+}
+
+.clock {
+  font-family: "Share Tech Mono", ui-monospace, Menlo, Consolas, monospace;
+  font-size: clamp(2.4rem, 5vw, 4.4rem);
+  letter-spacing: 0.04em;
+  color: var(--text);
+}
+
+.clock-sep {
+  display: inline-block;
+  width: 0.45em;
+  text-align: center;
+}
+
+.class-picker {
+  position: relative;
+  justify-self: end;
+}
+
+.class-btn {
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.5rem 0.9rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: clamp(1.6rem, 3vw, 2.4rem);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--text);
+}
+
+.class-btn:hover,
+.class-btn:focus,
+.class-btn[aria-expanded="true"] {
+  background: var(--panel-2);
+  outline: none;
+}
+
+.class-list {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.4rem);
+  min-width: 280px;
+  max-height: 60vh;
+  overflow-y: auto;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.25rem;
+  margin: 0;
+  list-style: none;
+  z-index: 20;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.5);
+}
+
+.class-list li {
+  padding: 0.7rem 0.9rem;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: clamp(1.4rem, 2.4vw, 2rem);
+}
+
+.class-list li:hover,
+.class-list li[aria-selected="true"] {
+  background: rgba(74, 163, 255, 0.18);
+}
+
+.topbar-icon-btn {
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  width: 3rem;
+  height: 3rem;
+  font-size: 1.6rem;
+  cursor: pointer;
+  color: var(--muted);
+  transition: color 0.2s ease, background 0.2s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.topbar-icon-btn:hover {
+  color: var(--text);
+  background: var(--panel-2);
+}
+
+.topbar-icon-btn.spinning,
+.topbar-icon-btn.active {
+  color: var(--accent);
+}
+
+.audio-locked {
+  position: absolute;
+  top: calc(var(--topbar-h) + 0.5rem);
+  right: 1.5rem;
+  background: rgba(231, 76, 60, 0.18);
+  border: 1px solid var(--red);
+  color: #ffb4ac;
+  padding: 0.35rem 0.7rem;
+  border-radius: 6px;
+  font-size: 0.9rem;
+  letter-spacing: 0.02em;
+  z-index: 15;
+}
+
+/* -------- banners -------- */
+
+.banner {
+  text-align: center;
+  padding: 0.5rem 1rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  border-bottom: 1px solid var(--border);
+}
+
+.banner-secondary {
+  background: #4a2a00;
+  color: #ffd58a;
+  border-bottom-color: #6b3d00;
+}
+
+.banner-cache {
+  background: #2a002a;
+  color: #ffb4ec;
+  border-bottom-color: #4a004a;
+}
+
+/* -------- main viewport -------- */
+
+.main {
+  position: relative;
+  height: calc(100vh - var(--topbar-h));
+  overflow: hidden;
+}
+
+.now-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: var(--now-y);
+  height: 2px;
+  background: var(--accent);
+  z-index: 5;
+  pointer-events: none;
+}
+
+.now-bar-label {
+  position: absolute;
+  right: 1.5rem;
+  top: -1.4rem;
+  font-family: "Share Tech Mono", ui-monospace, monospace;
+  font-size: 1.2rem;
+  color: var(--accent);
+  letter-spacing: 0.1em;
+  background: var(--bg);
+  padding: 0 0.4rem;
+}
+
+.rows-viewport {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+/* The world coordinate space. Rows live at absolute Y positions equal to
+   (startTimeMs - epoch) × pps. The world is translated upward each rAF
+   so the "now" position lands on --now-y. */
+.rows-world {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  will-change: transform;
+  /* The renderer sets transform: translateY(...) on every frame. */
+}
+
+.row {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: var(--row-h);
+  display: grid;
+  grid-template-columns: 7rem 5rem 1fr 7rem;
+  align-items: center;
+  gap: 1rem;
+  padding: 0 1rem;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+  line-height: 1;
+  transition: opacity 0.3s ease;
+}
+
+/* Imminent = within `imminent_threshold_s` of start. Countdown / bib / team
+   turn yellow as a heads-up. When remainingMs crosses 0 the row flips to
+   .starting (green) for the GO window. */
+.row.imminent .countdown,
+.row.imminent .team {
+  color: var(--yellow);
+}
+.row.imminent .bib {
+  color: var(--yellow);
+  border-color: var(--yellow);
+}
+
+/* Starting = the GO window through the post-start linger (remainingMs in
+   (-5 s, 0]). Whole row stays green: "GO", then "-1" … "-5". After -5 s the
+   row becomes .stale and fades to gray. */
+.row.starting .countdown,
+.row.starting .team {
+  color: var(--green);
+}
+.row.starting .bib {
+  color: var(--green);
+  border-color: var(--green);
+}
+
+/* Stale = past -5 s. Fades out gradually so the eye reads "done" without
+   the row disappearing abruptly. */
+.row.stale {
+  opacity: 0.45;
+}
+.row.stale .countdown,
+.row.stale .start-time,
+.row.stale .team {
+  color: var(--muted);
+}
+
+.row .countdown {
+  font-family: "Share Tech Mono", ui-monospace, monospace;
+  font-size: clamp(1.4rem, 3vw, 2.4rem);
+  font-weight: 700;
+  text-align: right;
+  color: var(--text);
+  letter-spacing: 0.02em;
+}
+
+/* .post (countdown text "-1" .. "-5") inherits .row.starting's green via the
+   row-level class below; no explicit color rule needed here. */
+
+.row .bib {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  font-family: "Share Tech Mono", ui-monospace, monospace;
+  font-size: clamp(1.2rem, 2.4vw, 1.9rem);
+  font-weight: 700;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 0.1rem 0.5rem;
+  letter-spacing: 0.04em;
+}
+
+.row .team-block {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.row .team {
+  font-size: clamp(1.2rem, 2.4vw, 2rem);
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  letter-spacing: 0.02em;
+}
+
+.row .runner {
+  font-size: clamp(0.85rem, 1.5vw, 1.2rem);
+  font-weight: 500;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.row .start-time {
+  font-family: "Share Tech Mono", ui-monospace, monospace;
+  font-size: clamp(1rem, 2vw, 1.6rem);
+  color: var(--muted);
+  text-align: right;
+  letter-spacing: 0.04em;
+}
+
+/* -------- empty state -------- */
+
+.empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  pointer-events: none;
+  gap: 1.5rem;
+}
+
+.empty[hidden] {
+  display: none;
+}
+
+.empty-clock {
+  font-family: "Share Tech Mono", ui-monospace, monospace;
+  font-size: clamp(6rem, 18vw, 18rem);
+  letter-spacing: 0.04em;
+  color: var(--text);
+  opacity: 0.85;
+}
+
+.empty-text {
+  font-size: clamp(1.3rem, 2.4vw, 2rem);
+  color: var(--muted);
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+
+/* -------- connection banner -------- */
+
+.conn {
+  position: fixed;
+  bottom: 1rem;
+  right: 1rem;
+  background: rgba(231, 76, 60, 0.18);
+  border: 1px solid var(--red);
+  color: #ffb4ac;
+  padding: 0.4rem 0.8rem;
+  border-radius: 6px;
+  font-size: 0.95rem;
+  z-index: 15;
+}

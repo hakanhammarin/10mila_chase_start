@@ -1,0 +1,52 @@
+mysql:
+  primary:
+    host: 192.168.1.21
+    port: 3306
+    user: *****
+    password: ********
+    database: tiomila2026
+  secondary:
+    host: ""        # fyll i natten innan loppet
+    port: 3306
+    user: ""
+    password: ""
+    database: tiomila2026
+
+# DB poll cadence in seconds (chase-start data changes rarely).
+poll_interval_s: 60
+http_port: 8081
+
+# Failover thresholds — same shape as prewarning's config.
+failover:
+  failures_before_switch: 3
+  query_timeout_s: 3
+  primary_recheck_s: 30
+
+# Baseline scroll speed in pixels per second. The container can move at up
+# to MAX_PPS_MULT × this during catch-up (see public/app.js).
+pps: 30
+
+# When a row is this close to its start (in seconds), the countdown / bib /
+# team turn yellow as a heads-up. Flipped off the moment GO fires.
+imminent_threshold_s: 5
+
+# Replay/demo mode. When enabled, the poller rebases every team's
+# allocatedStartTime so the earliest-starting team in each class starts
+# `first_start_offset_s` after the first successful poll. Inter-team gaps
+# and same-second clusters are preserved. Set enabled: false on race day.
+replay:
+  enabled: false
+  first_start_offset_s: 30
+
+# Classes shown in the dropdown. One entry per (event class × relay leg) you
+# want to be able to display. `cutoff` is the upper bound on
+# results.allocatedStartTime that the SQL filter uses.
+classes:
+  - label: "Herrkavlen"
+    eventClassId: 2
+    relayLeg: 4
+    cutoff: "2026-05-03 00:30:00"
+  - label: "Damkavlen"
+    eventClassId: 3
+    relayLeg: 3
+    cutoff: "2026-05-03 08:00:00"
