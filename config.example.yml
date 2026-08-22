@@ -2,8 +2,8 @@ mysql:
   primary:
     host: 192.168.1.21
     port: 3306
-    user: *****
-    password: ********
+    user: "*****"
+    password: "********"
     database: tiomila2026
   secondary:
     host: ""        # fyll i natten innan loppet

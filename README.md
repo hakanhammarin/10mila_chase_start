@@ -208,7 +208,8 @@ chase_start\
 │   ├── styles.css
 │   ├── sw.js              ← Service Worker (bump VERSION on deploy)
 │   └── manifest.json
-└── src\                   ← Node.js server
+├── src\                   ← TypeScript server source
+└── dist\                  ← compiled server (created by npm run build)
 ```
 
 ## 13. Updating
@@ -222,3 +223,22 @@ npm install
 If client-side files changed (`public\app.js`, `styles.css`, `sw.js`),
 bump `VERSION` at the top of `public\sw.js` before restarting so the
 Service Worker delivers the new shell on next reload.
+
+## 14. TypeScript development
+
+The server source under `src/` is TypeScript. Local import specifiers still end
+in `.js`; TypeScript's `NodeNext` resolution maps them to the corresponding
+`.ts` source and emits imports that work in Node.
+
+```sh
+npm run dev        # run TypeScript source with watch mode
+npm run typecheck  # check types without writing dist/
+npm run build      # compile the server to dist/
+npm run start:dist # run the compiled server
+```
+
+`npm start` runs the build automatically and then starts `dist/index.js`, so the
+normal Windows installation command is unchanged.
+
+Database integration tests use disposable MySQL containers. See [TESTING.md](TESTING.md)
+for prerequisites, commands, and the expected behaviour covered by the suite.

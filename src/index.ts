@@ -12,34 +12,39 @@ const log = logger("server");
 const here = path.dirname(fileURLToPath(import.meta.url));
 const publicDir = path.resolve(here, "..", "public");
 
-async function main() {
-  const cfg = loadConfig();
-  log.info(`Config loaded from ${cfg.__source}`);
+function errorDetails(error: unknown): string {
+  if (error instanceof Error) return error.stack ?? error.message;
+  return String(error);
+}
 
-  const db = new FailoverPool(cfg);
-  const store = new Store(cfg.classes);
+async function main(): Promise<void> {
+  const config = loadConfig();
+  log.info(`Config loaded from ${config.__source}`);
+
+  const db = new FailoverPool(config);
+  const store = new Store(config.classes);
   const broker = new SseBroker({
-    pps: cfg.pps,
-    imminentThresholdS: cfg.imminent_threshold_s,
+    pps: config.pps,
+    imminentThresholdS: config.imminent_threshold_s,
     classConfigList: store.classConfigList(),
     getDbState: () => ({
       secondary: db.isFailedOver(),
-      // cacheOnly is per-class; the global "any class on cache" view is
-      // approximated here so the lobby's tickless dbstate event has useful
-      // content. The per-class truth ships inside each startlist payload.
-      cacheOnly: [...store.byKey.values()].some((e) => e.source === "cache"),
+      cacheOnly: [...store.byKey.values()].some(
+        (entry) => entry.source === "cache",
+      ),
     }),
   });
   const poller = new Poller({
     db,
     store,
     broker,
-    intervalSeconds: cfg.poll_interval_s,
-    replay: cfg.replay,
+    intervalSeconds: config.poll_interval_s,
+    replay: config.replay,
   });
-  if (cfg.replay.enabled) {
+
+  if (config.replay.enabled) {
     log.info(
-      `Replay mode ON — first team in each class starts ${cfg.replay.first_start_offset_s}s after first poll`,
+      `Replay mode ON — first team in each class starts ${config.replay.first_start_offset_s}s after first poll`,
     );
   }
 
@@ -57,7 +62,7 @@ async function main() {
     res.json({
       ok: true,
       db: db.isFailedOver() ? "secondary" : "primary",
-      classes: cfg.classes.length,
+      classes: config.classes.length,
       sseClients: broker.countSubscribers(),
     });
   });
@@ -67,7 +72,9 @@ async function main() {
       classes: store.classConfigList(),
       dbState: {
         secondary: db.isFailedOver(),
-        cacheOnly: [...store.byKey.values()].some((e) => e.source === "cache"),
+        cacheOnly: [...store.byKey.values()].some(
+          (entry) => entry.source === "cache",
+        ),
       },
     });
   });
@@ -78,41 +85,52 @@ async function main() {
   });
 
   app.get("/events", (req, res) => {
-    const param = (req.query.class ?? "").toString().trim();
-    let resolvedKey = null;
-    if (param !== "") {
-      // Accept either the classKey form ("2-4") or the label ("Herrkavlen").
-      const byKey = cfg.classes.find((c) => classKey(c) === param);
-      const byLabel = !byKey && cfg.classes.find((c) => c.label === param);
+    const param = String(req.query.class ?? "").trim();
+    let resolvedKey: string | null = null;
+
+    if (param) {
+      const byKey = config.classes.find(
+        (classConfig) => classKey(classConfig) === param,
+      );
+      const byLabel =
+        !byKey &&
+        config.classes.find((classConfig) => classConfig.label === param);
       const match = byKey ?? byLabel;
+
       if (!match) {
         res.status(404).json({ error: `Unknown class: ${param}` });
         return;
       }
       resolvedKey = classKey(match);
     }
+
     broker.attach(req, res, resolvedKey, store);
   });
 
   app.use(express.static(publicDir, { extensions: ["html"] }));
 
-  const server = app.listen(cfg.http_port, () => {
-    log.info(`Listening on http://0.0.0.0:${cfg.http_port}`);
+  const server = app.listen(config.http_port, () => {
+    log.info(`Listening on http://0.0.0.0:${config.http_port}`);
   });
 
-  const shutdown = async (sig) => {
-    log.info(`Got ${sig}, shutting down`);
+  let shuttingDown = false;
+  const shutdown = async (signal: NodeJS.Signals): Promise<void> => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+
+    log.info(`Got ${signal}, shutting down`);
     poller.stop();
     broker.close();
     server.close();
     await db.close();
     process.exit(0);
   };
-  process.on("SIGINT", () => shutdown("SIGINT"));
-  process.on("SIGTERM", () => shutdown("SIGTERM"));
+
+  process.once("SIGINT", () => void shutdown("SIGINT"));
+  process.once("SIGTERM", () => void shutdown("SIGTERM"));
 }
 
-main().catch((err) => {
-  console.error(`fatal: ${err.stack || err.message}`);
-  process.exit(1);
+void main().catch((error: unknown) => {
+  console.error(`fatal: ${errorDetails(error)}`);
+  process.exitCode = 1;
 });
